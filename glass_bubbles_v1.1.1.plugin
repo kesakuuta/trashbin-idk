@@ -510,14 +510,14 @@ class GlassBubblesPlugin(BasePlugin):
         try:
             active = float(panel.getMetadata().getTotalVisibility()) > 0
         except Exception:
-            active = True
+            active = False
             try:
                 for index in range(int(panel.getChildCount())):
                     if self._panel_visible(panel, panel.getChildAt(index)):
                         active = True
                         break
             except Exception:
-                pass
+                active = True
         self._apply_alpha(panel, drawable, "top_panel", factor if active else 1, original)
 
     def apply_input_opacity(self, owner, original=None, legacy=False):
