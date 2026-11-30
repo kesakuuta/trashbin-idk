@@ -458,16 +458,18 @@ class GlassBubblesPlugin(BasePlugin):
         if drawable is not None:
             # The background belongs to the whole stack, not to one child.
             # Translate/Add-to-Contacts siblings must never cancel pinned opacity.
-            active = False
             try:
-                for index in range(int(panel.getChildCount())):
-                    if self._panel_visible(panel, panel.getChildAt(index)):
-                        active = True
-                        break
+                # Match the same aggregate visibility used by checkBoundsAndClipping.
+                active = float(panel.getMetadata().getTotalVisibility()) > 0
             except Exception:
-                active = self._panel_visible(panel, pinned) if pinned is not None else False
-            if not active and pinned is not None:
-                active = self._panel_visible(panel, pinned)
+                active = False
+                try:
+                    for index in range(int(panel.getChildCount())):
+                        if self._panel_visible(panel, panel.getChildAt(index)):
+                            active = True
+                            break
+                except Exception:
+                    active = self._panel_visible(panel, pinned) if pinned is not None else False
             opacity = self.ui_config[2] if active and enabled else None
             pinned_active = pinned is not None and self._panel_visible(panel, pinned)
             tinted = False
@@ -505,14 +507,17 @@ class GlassBubblesPlugin(BasePlugin):
         drawable = self._field_value(panel, "backgroundDrawable")
         if drawable is None:
             return
-        active = False
         try:
-            for index in range(int(panel.getChildCount())):
-                if self._panel_visible(panel, panel.getChildAt(index)):
-                    active = True
-                    break
+            active = float(panel.getMetadata().getTotalVisibility()) > 0
         except Exception:
             active = True
+            try:
+                for index in range(int(panel.getChildCount())):
+                    if self._panel_visible(panel, panel.getChildAt(index)):
+                        active = True
+                        break
+            except Exception:
+                pass
         self._apply_alpha(panel, drawable, "top_panel", factor if active else 1, original)
 
     def apply_input_opacity(self, owner, original=None, legacy=False):
