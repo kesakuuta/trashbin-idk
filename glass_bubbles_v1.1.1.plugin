@@ -873,7 +873,12 @@ class _UIHook(MethodHook):
             elif self.kind == "chat":
                 plugin._pinned_panel(owner)
             elif self.kind == "dialogs_panel":
-                plugin.apply_generic_top_panel(owner, str(param.method.getName()) == "checkBoundsAndClipping")
+                original = None
+                if str(param.method.getName()) == "checkBoundsAndClipping":
+                    drawable = plugin._field_value(owner, "backgroundDrawable")
+                    if drawable is not None:
+                        original = int(drawable.getAlpha())
+                plugin.apply_generic_top_panel(owner, original)
             elif self.kind == "panel":
                 plugin._panel_changed(owner, str(param.method.getName()) == "checkBoundsAndClipping")
             elif self.kind == "input_alpha":
