@@ -665,7 +665,7 @@ class GlassBubblesPlugin(BasePlugin):
         dialogs_count = self._hook(dialogs_panel, ("checkBoundsAndClipping", "setBlurredBackground", "updateColors", "onItemsChanged", "onLayout"), "dialogs_panel")
         self._pin_log("dialogs panel hooks=" + str(dialogs_count))
         view_class = cls("android.view.View")
-        self._hook(view_class, ("setBackground", "setBackgroundDrawable", "setBackgroundColor", "setOnClickListener", "setOnLongClickListener"), "button")
+        self._hook(view_class, ("setBackground", "setBackgroundDrawable", "setBackgroundColor", "setOnClickListener", "setOnLongClickListener", "onAttachedToWindow"), "button")
         container = cls("org.telegram.ui.Components.chat.ChatInputViewsContainer")
         self.native_input = bool(self._hook(container, ("setInputIslandBubbleDrawable", "onLayout"), "input"))
         if self.native_input:
