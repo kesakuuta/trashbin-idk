@@ -24,7 +24,7 @@ __id__ = "glass_bubbles"
 __name__ = "Glass Bubbles"
 __description__ = "стеклянные пузыри сообщений с размытыми обоями чата внутри"
 __author__ = "@itskotovski & @atlasgrape"
-__version__ = "1.1.2"
+__version__ = "1.2.0"
 DEX_VERSION = "1.0"
 __icon__ = "AnimatedEmojies/465"
 
@@ -50,14 +50,14 @@ class GlassBubblesPlugin(BasePlugin):
         self.picker_refs = None
         self.ui_hooks_installed = False
         self.ui_handles = []
-        self.owners = {kind: [] for kind in ("back", "pin", "top_panel", "input", "legacy_input")}
+        self.owners = {kind: [] for kind in ("back", "pin", "top_panel", "button", "input", "legacy_input")}
         self.alpha_states = []
         self.fields = {}
         self.methods = {}
         self.last_payload = None
         self.sync_pending = False
         self.refresh_pending = False
-        self.ui_config = (True, True, 35, False, 35)
+        self.ui_config = (True, True, 35, False, 35, True)
         self.weak_java = None
         self.native_input = False
         self.warned = set()
@@ -179,6 +179,7 @@ class GlassBubblesPlugin(BasePlugin):
             int(self.input_value("opacity")),
             bool(self.get_setting("input_opacity_enabled", False)),
             int(self.input_value("input_transparency")),
+            bool(self.get_setting("button_background_opacity_enabled", True)),
         )
 
     def config(self):
@@ -520,6 +521,22 @@ class GlassBubblesPlugin(BasePlugin):
                 active = True
         self._apply_alpha(panel, drawable, "top_panel", factor if active else 1, original)
 
+    def apply_clickable_background(self, view):
+        if view is None:
+            return
+        try:
+            clickable = bool(view.isClickable()) or bool(view.isLongClickable())
+        except Exception:
+            clickable = False
+        if not clickable:
+            return
+        self._remember("button", view)
+        drawable = view.getBackground()
+        if drawable is None:
+            return
+        factor = self.ui_config[2] / 100 if self.ui_config[5] else 1
+        self._apply_alpha(view, drawable, "button", factor)
+
     def apply_input_opacity(self, owner, original=None, legacy=False):
         kind = "legacy_input" if legacy else "input"
         self._remember(kind, owner)
@@ -647,6 +664,8 @@ class GlassBubblesPlugin(BasePlugin):
         dialogs_panel = cls("org.telegram.ui.Components.DialogsActivityTopPanelLayout")
         dialogs_count = self._hook(dialogs_panel, ("checkBoundsAndClipping", "setBlurredBackground", "updateColors", "onItemsChanged", "onLayout"), "dialogs_panel")
         self._pin_log("dialogs panel hooks=" + str(dialogs_count))
+        view_class = cls("android.view.View")
+        self._hook(view_class, ("setBackground", "setBackgroundDrawable", "setBackgroundColor", "setOnClickListener", "setOnLongClickListener"), "button")
         container = cls("org.telegram.ui.Components.chat.ChatInputViewsContainer")
         self.native_input = bool(self._hook(container, ("setInputIslandBubbleDrawable", "onLayout"), "input"))
         if self.native_input:
@@ -683,6 +702,8 @@ class GlassBubblesPlugin(BasePlugin):
                         self.apply_pinned_opacity(owner)
                     elif kind == "top_panel":
                         self.apply_generic_top_panel(owner)
+                    elif kind == "button":
+                        self.apply_clickable_background(owner)
                     else:
                         self.apply_input_opacity(owner, legacy=kind == "legacy_input")
                 except Exception as error:
@@ -734,22 +755,12 @@ class GlassBubblesPlugin(BasePlugin):
             Header(text="стеклянные пузыри"),
             Switch(key="back_button_no_bg", text="кнопка назад без фона", default=True,
                    on_change=lambda value: self.change("back_button_no_bg", value)),
-            Switch(key="pinned_link_opacity", text="прозрачность верхних панелей: закреп, перевод, контакты", default=True,
-                   on_change=lambda value: self.change("pinned_link_opacity", value)),
+            Text(text="прозрачность", subtext="закрепы, кнопки, поиск, топики и другие фоны",
+                 create_sub_fragment=self.transparency_settings),
             Switch(key="incoming", text="входящие сообщения", default=True,
                    on_change=lambda value: self.change("incoming", value)),
             Switch(key="outgoing", text="исходящие сообщения", default=True,
                    on_change=lambda value: self.change("outgoing", value)),
-            Input(key="opacity", text="плотность тонировки сообщений, %", default="35",
-                  subtext="1–100; меньше = прозрачнее. также управляет плашками перевода и добавления в контакты",
-                  on_change=lambda value: self.edit_input("opacity", value)),
-            Divider(),
-            Header(text="окошко сообщения"),
-            Switch(key="input_opacity_enabled", text="настраивать прозрачность поля ввода", default=False,
-                   on_change=lambda value: self.change("input_opacity_enabled", value)),
-            Input(key="input_transparency", text="прозрачность поля ввода, %", default="35",
-                  subtext="0 — штатный фон; 100 — полностью прозрачный",
-                  on_change=lambda value: self.edit_input("input_transparency", value)),
             Divider(),
             Header(text="размытие и обводка"),
             Selector(key="blur", text="размытие обоев", default=1,
@@ -759,6 +770,26 @@ class GlassBubblesPlugin(BasePlugin):
                    on_change=lambda value: self.change("border", value)),
             Text(text="настройки обводки", subtext="толщина, непрозрачность и цвет",
                  create_sub_fragment=self.border_settings),
+        ]
+
+    def transparency_settings(self):
+        self.prepare()
+        return [
+            Header(text="прозрачность"),
+            Switch(key="pinned_link_opacity", text="закреп, перевод и контакты", default=True,
+                   on_change=lambda value: self.change("pinned_link_opacity", value)),
+            Switch(key="button_background_opacity_enabled", text="фоны кнопок и элементов интерфейса", default=True,
+                   subtext="поиск в чатах и каналах, выбор топиков и другие кликабельные элементы",
+                   on_change=lambda value: self.change("button_background_opacity_enabled", value)),
+            Input(key="opacity", text="уровень прозрачности, %", default="35",
+                  subtext="применяется ко всем включённым пунктам; меньше = прозрачнее",
+                  on_change=lambda value: self.edit_input("opacity", value)),
+            Divider(),
+            Switch(key="input_opacity_enabled", text="поле ввода сообщения", default=False,
+                   on_change=lambda value: self.change("input_opacity_enabled", value)),
+            Input(key="input_transparency", text="прозрачность поля ввода, %", default="35",
+                  subtext="0 — штатный фон; 100 — полностью прозрачный",
+                  on_change=lambda value: self.edit_input("input_transparency", value)),
         ]
 
     def border_settings(self):
@@ -877,6 +908,8 @@ class _UIHook(MethodHook):
                 plugin.apply_back_button(owner)
             elif self.kind == "chat":
                 plugin._pinned_panel(owner)
+            elif self.kind == "button":
+                plugin.apply_clickable_background(owner)
             elif self.kind == "dialogs_panel":
                 original = None
                 if str(param.method.getName()) == "checkBoundsAndClipping":
