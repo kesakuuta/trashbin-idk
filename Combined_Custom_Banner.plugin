@@ -2179,13 +2179,6 @@ class ProfileHeaderImagePlugin(BasePlugin):
                     default=oldf_enabled,
                     on_change=self._oldfolders_on_enable_changed,
                 ),
-                Input(
-                    key=self.SETTINGS_OLDF_ALPHA,
-                    text=t("oldf_alpha_text"),
-                    subtext=t("oldf_alpha_sub"),
-                    default=str(self._cache_oldf_alpha),
-                    on_change=self._oldfolders_on_alpha_changed,
-                ),
             ]
             rows += [
                 Divider(text=t("authors_header")),
@@ -9093,17 +9086,8 @@ class ProfileHeaderImagePlugin(BasePlugin):
         self._oldf_refresh_active()
         if bool(val):
             self._oldfolders_install_hooks()
-            run_on_ui_thread(self._oldfolders_apply_now)
         else:
             self._oldfolders_uninstall_hooks()
-
-    def _oldfolders_on_alpha_changed(self, value):
-        pct = self._pct_any(value, self._cache_oldf_alpha)
-        self._cache_oldf_alpha = pct
-        self.set_setting(self.SETTINGS_OLDF_ALPHA, pct)
-        self._oldf_refresh_active()
-        if self._get_bool(self.SETTINGS_OLDF_ENABLE, False):
-            run_on_ui_thread(self._oldfolders_apply_now)
 
     _CFG_VERSION = 1
     _CFG_INT_RANGES = {
